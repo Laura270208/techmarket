@@ -1,112 +1,205 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import React, { useState, useEffect } from 'react'
+import { SafeAreaView, StyleSheet, View, Text, TextInput, Button,
+ScrollView, Alert, Keyboard, FlatList, ActivityIndicator, Image, TouchableOpacity } from 'react-native';
+// Importamos novamente nossa instância do Supabase.
+import { supabase } from '../../lib/supabase';
+import { router } from 'expo-router';
 
-import { Collapsible } from '@/components/ui/collapsible';
-import { ExternalLink } from '@/components/external-link';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { IconSymbol } from '@/components/ui/icon-symbol';
-import { Fonts } from '@/constants/theme';
+export default function ProductManagementScreen() {
+// Estados para cada campo do formulário. Cada um controla um TextInput.
+const [productId, setProductId] = useState('');
+const [title, setTitle] = useState('');
+const [price, setPrice] = useState('');
+const [description, setDescription] = useState('');
+const [image, setImage] = useState('');
+const [products, setProducts] = useState<any[]>([]);
+const [loading, setLoading] = useState(true);
+const [error, setError] = useState<string | null>(null);
 
-export default function TabTwoScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#D0D0D0', dark: '#353636' }}
-      headerImage={
-        <IconSymbol
-          size={310}
-          color="#808080"
-          name="chevron.left.forwardslash.chevron.right"
-          style={styles.headerImage}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText
-          type="title"
-          style={{
-            fontFamily: Fonts.rounded,
-          }}>
-          Explore
-        </ThemedText>
-      </ThemedView>
-      <ThemedText>This app includes example code to help you get started.</ThemedText>
-      <Collapsible title="File-based routing">
-        <ThemedText>
-          This app has two screens:{' '}
-          <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> and{' '}
-          <ThemedText type="defaultSemiBold">app/(tabs)/explore.tsx</ThemedText>
-        </ThemedText>
-        <ThemedText>
-          The layout file in <ThemedText type="defaultSemiBold">app/(tabs)/_layout.tsx</ThemedText>{' '}
-          sets up the tab navigator.
-        </ThemedText>
-        <ExternalLink href="https://docs.expo.dev/router/introduction">
-          <ThemedText type="link">Learn more</ThemedText>
-        </ExternalLink>
-      </Collapsible>
-      <Collapsible title="Android, iOS, and web support">
-        <ThemedText>
-          You can open this project on Android, iOS, and the web. To open the web version, press{' '}
-          <ThemedText type="defaultSemiBold">w</ThemedText> in the terminal running this project.
-        </ThemedText>
-      </Collapsible>
-      <Collapsible title="Images">
-        <ThemedText>
-          For static images, you can use the <ThemedText type="defaultSemiBold">@2x</ThemedText> and{' '}
-          <ThemedText type="defaultSemiBold">@3x</ThemedText> suffixes to provide files for
-          different screen densities
-        </ThemedText>
-        <Image
-          source={require('@/assets/images/react-logo.png')}
-          style={{ width: 100, height: 100, alignSelf: 'center' }}
-        />
-        <ExternalLink href="https://reactnative.dev/docs/images">
-          <ThemedText type="link">Learn more</ThemedText>
-        </ExternalLink>
-      </Collapsible>
-      <Collapsible title="Light and dark mode components">
-        <ThemedText>
-          This template has light and dark mode support. The{' '}
-          <ThemedText type="defaultSemiBold">useColorScheme()</ThemedText> hook lets you inspect
-          what the user&apos;s current color scheme is, and so you can adjust UI colors accordingly.
-        </ThemedText>
-        <ExternalLink href="https://docs.expo.dev/develop/user-interface/color-themes/">
-          <ThemedText type="link">Learn more</ThemedText>
-        </ExternalLink>
-      </Collapsible>
-      <Collapsible title="Animations">
-        <ThemedText>
-          This template includes an example of an animated component. The{' '}
-          <ThemedText type="defaultSemiBold">components/HelloWave.tsx</ThemedText> component uses
-          the powerful{' '}
-          <ThemedText type="defaultSemiBold" style={{ fontFamily: Fonts.mono }}>
-            react-native-reanimated
-          </ThemedText>{' '}
-          library to create a waving hand animation.
-        </ThemedText>
-        {Platform.select({
-          ios: (
-            <ThemedText>
-              The <ThemedText type="defaultSemiBold">components/ParallaxScrollView.tsx</ThemedText>{' '}
-              component provides a parallax effect for the header image.
-            </ThemedText>
-          ),
-        })}
-      </Collapsible>
-    </ParallaxScrollView>
-  );
+// Função utilitária para limpar todos os campos do formulário e fechar o teclado.
+const clearForm = () => {
+setProductId('');
+setTitle('');
+setPrice('');
+setDescription('');
+setImage('');
+Keyboard.dismiss();
+};
+
+const fetchProducts = async () => {
+  setLoading(true);
+  try {
+    const { data, error: dbError } = await supabase.from('products').select('*').order('id', { ascending: true });
+    if (dbError) throw dbError;
+    setProducts(data || []);
+    setError(null);
+  } catch (err: any) {
+    console.error('Erro ao buscar livros:', err.message ?? err);
+    setError('Erro ao buscar livros do banco.');
+  } finally {
+    setLoading(false);
+  }
+};
+
+useEffect(() => { fetchProducts(); }, []);
+// Função para ADICIONAR um novo produto. Corresponde ao "INSERT".
+const handleAddProduct = async () => {
+// Validação simples para garantir que os campos não estão vazios.
+if (!title || !price || !description || !image) {
+Alert.alert('Atencao', 'Preencha todos os campos para adicionar um livro.');
+return;
+}
+ // Validação do preço
+ const priceNumber = parseFloat(price);
+ if (Number.isNaN(priceNumber)) { Alert.alert('Atenção', 'Preço inválido. Use apenas números.'); return; }
+// Chamada ao Supabase para inserir um novo registro na tabela 'products'.
+try {
+  const payload = { title: title.trim(), price: priceNumber, description: description.trim(), image: image.trim() };
+  console.log('Inserting payload into Supabase:', payload);
+  const { data, error } = await supabase.from('products').insert([payload]);
+  if (error) throw error;
+  Alert.alert('Sucesso', 'Livro adicionado!');
+  clearForm();
+  fetchProducts();
+} catch (err: any) {
+  console.error('Erro ao adicionar livro:', err.message ?? err);
+  Alert.alert('Erro', err.message ?? 'Falha ao adicionar livro.');
+}
+};
+
+const handleUpdateProduct = async () => {
+const updateObject: { title ?:string, price?: number, description?:
+string, image?: string } = {};
+if (title) updateObject.title = title;
+if (price) updateObject.price = parseFloat(price);
+if (description) updateObject.description = description;
+if (image) updateObject.image = image;
+if (Object.keys(updateObject).length === 0) { Alert.alert('Atenção',
+'Preencha pelo menos um campo para atualizar.'); return; }
+
+// Chamada ao Supabase para atualizar um registro ...
+try {
+  // Trim strings and ensure numbers
+  if (updateObject.title) updateObject.title = String(updateObject.title).trim();
+  if (updateObject.description) updateObject.description = String(updateObject.description).trim();
+  if (updateObject.image) updateObject.image = String(updateObject.image).trim();
+  const idToUpdate = Number(productId);
+  console.log('Updating id', idToUpdate, 'with', updateObject);
+  const { data, error } = await supabase
+    .from('products')
+    .update(updateObject)
+    .eq('id', idToUpdate);
+  if (error) throw error;
+  Alert.alert('Sucesso', 'Livro atualizado!');
+  clearForm();
+  fetchProducts();
+} catch (err: any) {
+  console.error('Erro ao atualizar livro:', err.message ?? err);
+  Alert.alert('Erro', err.message ?? 'Falha ao atualizar livro.');
+}
+};
+
+// Função para DELETAR um produto. Corresponde ao "DELETE".
+const handleDeleteProduct = async () => {
+if (!productId) { Alert.alert('Atenção', 'Insira o ID do livro para deletar.');
+return; }
+try {
+  const idToDelete = Number(productId);
+  console.log('Deleting id', idToDelete);
+  const { data, error } = await supabase.from('products').delete().eq('id', idToDelete);
+  if (error) throw error;
+  Alert.alert('Sucesso', 'Livro deletado!');
+  clearForm();
+  fetchProducts();
+} catch (err: any) {
+  console.error('Erro ao deletar livro:', err.message ?? err);
+  Alert.alert('Erro', err.message ?? 'Falha ao deletar livro.');
+}
+};
+
+function handleLogout(){
+router.push("/");
 }
 
+return (
+    <View style={styles.container}>
+        <View style={styles.headerBar}>
+          <Text style={styles.headerTitle}>🔧 Cantinho da Leitura — Painel</Text>
+          <Button
+            title='Logout'
+            onPress={handleLogout}
+            color='#DC3545'
+          />
+        </View>
+
+        {/* Lista de livros para seleção rápida (preenche o formulário) */}
+        {loading ? (
+          <ActivityIndicator size="large" color="#540863" style={{ margin: 12 }} />
+        ) : error ? (
+          <Text style={{ textAlign: 'center', color: 'red', margin: 12 }}>{error}</Text>
+        ) : (
+          <FlatList
+            data={products}
+            keyExtractor={(item) => item.id.toString()}
+            style={{ maxHeight: 260 }}
+            renderItem={({ item }) => (
+              <TouchableOpacity
+                style={styles.listItem}
+                onPress={() => {
+                  setProductId(String(item.id));
+                  setTitle(item.title || '');
+                  setPrice(item.price != null ? String(item.price) : '');
+                  setDescription(item.description || '');
+                  setImage(item.image || '');
+                }}
+              >
+                {item.image ? <Image source={{ uri: item.image }} style={styles.listImage} /> : null}
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontWeight: '700' }}>{item.title}</Text>
+                  <Text style={{ color: '#92487A' }}>R$ {Number(item.price).toFixed(2)}</Text>
+                </View>
+              </TouchableOpacity>
+            )}
+            ListEmptyComponent={<Text style={{ textAlign: 'center', color: '#999', margin: 12 }}>Nenhum livro cadastrado</Text>}
+          />
+        )}
+
+<ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+<Text style={styles.header}>Formulário de Gerenciamento</Text>
+{/* Cada TextInput está ligado a uma variável de estado e a sua função de atualização. */}
+<TextInput style={styles.input} placeholder="ID do Livro (para Editar/Deletar)"
+value={productId} onChangeText={setProductId} keyboardType="numeric" />
+<TextInput style={styles.input} placeholder="Título do Livro"
+value={title} onChangeText={setTitle} />
+<TextInput style={styles.input} placeholder="Preço" value={price} onChangeText={setPrice}
+keyboardType="numeric" />
+<TextInput style={[styles.input, { height: 100, textAlignVertical: 'top' }]}
+placeholder="Descrição" value={description} onChangeText={setDescription} multiline />
+<TextInput style={styles.input} placeholder="URL da Capa do Livro"
+value={image} onChangeText={setImage} keyboardType="url" autoCapitalize="none" />
+<View style={styles.buttonContainer}>
+{/* Cada botão chama a função de manipulação de dados correspondente. */}
+<Button title="➕ Adicionar Livro" onPress={handleAddProduct} color="#540863" />
+<Button title="✏️ Atualizar Livro" onPress={handleUpdateProduct}
+color="#92487A" />
+<Button title="🗑️ Deletar Livro" onPress={handleDeleteProduct}
+color="#dc3545" />
+<Button title="🔄 Limpar Formulário" onPress={clearForm} color="gray" />
+</View>
+</ScrollView>
+</View>
+);
+};
+
 const styles = StyleSheet.create({
-  headerImage: {
-    color: '#808080',
-    bottom: -90,
-    left: -35,
-    position: 'absolute',
-  },
-  titleContainer: {
-    flexDirection: 'row',
-    gap: 8,
-  },
+container: { flex: 1, backgroundColor: '#EED7CE' },
+headerBar: { padding: 16, backgroundColor: '#FFC4E1', borderBottomWidth: 1, borderBottomColor: '#EAEAEA', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+headerTitle: { fontSize: 20, fontWeight: '800', color: '#FF87CA' },
+header: { fontSize: 18, fontWeight: 'bold', marginBottom: 16, textAlign: 'center', padding: 16, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#ddd' },
+form: { padding: 20, flexGrow: 1 },
+input: { backgroundColor: '#fff', paddingHorizontal: 15, paddingVertical: 10,
+borderRadius: 8, marginBottom: 15, borderWidth: 1, borderColor: '#EAEAEA' },
+buttonContainer: { marginTop: 10, gap: 10 },
+ listItem: { flexDirection: 'row', padding: 10, marginHorizontal: 12, marginVertical: 6, backgroundColor: '#fff', borderRadius: 10, alignItems: 'center', borderWidth: 1, borderColor: '#EAEAEA' },
+ listImage: { width: 56, height: 78, resizeMode: 'cover', marginRight: 10, borderRadius: 6 },
 });

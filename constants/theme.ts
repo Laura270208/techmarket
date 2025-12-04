@@ -5,13 +5,20 @@
 
 import { Platform } from 'react-native';
 
-const tintColorLight = '#0a7ea4';
+// Brand palette "Cantinho da Leitura" (updated)
+// Nova paleta solicitada pelo usuário
+const brandPrimary = '#540863';
+const brandSecondary = '#92487A';
+const brandLight = '#E49BA6';
+const brandAccent = '#FFD3D5';
+
+const tintColorLight = brandPrimary;
 const tintColorDark = '#fff';
 
 export const Colors = {
   light: {
     text: '#11181C',
-    background: '#fff',
+    background: brandAccent,
     tint: tintColorLight,
     icon: '#687076',
     tabIconDefault: '#687076',
