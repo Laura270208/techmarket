@@ -57,6 +57,7 @@ try {
   const payload = { title: title.trim(), price: priceNumber, description: description.trim(), image: image.trim() };
   console.log('Inserting payload into Supabase:', payload);
   const { data, error } = await supabase.from('products').insert([payload]);
+  console.log('Supabase insert result:', { data, error });
   if (error) throw error;
   Alert.alert('Sucesso', 'Livro adicionado!');
   clearForm();

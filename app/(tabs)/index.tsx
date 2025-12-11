@@ -6,7 +6,7 @@ const ADMIN_PASSWORD = '1234'; // Senha fixa para área administrativa
 
 export default function LoginScreen() {
   const [adminPassword, setAdminPassword] = useState('');
-  const [showAdminModal, setShowAdminModal] = useState(false);
+  const [showAdminModal, setShowAdminModal] = useState(false); 
 
   const handleClientAccess = () => {
     router.push('/admin');
@@ -54,7 +54,9 @@ export default function LoginScreen() {
             <Text style={styles.btnAdminText}>🔐 ÁREA ADMINISTRATIVA</Text>
           </Pressable>
         </View>
-      </View>      {/* Modal para inserir senha de admin */}
+      </View>
+
+      {/* Modal para inserir senha de admin */}
       <Modal
         visible={showAdminModal}
         transparent
@@ -86,6 +88,7 @@ export default function LoginScreen() {
           </View>
         </View>
       </Modal>
+
     </KeyboardAvoidingView>
   );
 }
